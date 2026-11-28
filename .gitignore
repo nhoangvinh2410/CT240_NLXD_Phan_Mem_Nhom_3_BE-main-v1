@@ -29,7 +29,7 @@ logs/
 
 # Environment secrets
 application-secrets.yml
-application-prod.yml
+# application-prod.yml
 .env
 *.env
 
