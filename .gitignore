@@ -42,3 +42,9 @@ ehthumbs.db
 
 # Bo qua thu muc chua file upload
 uploads/
+
+# Environment file
+.env
+.env.local
+.env.development.local
+.env.production.local
