@@ -1,6 +1,8 @@
 # application.yml - Cấu hình chung cho toàn bộ ứng dụng CT240 Task Management Backend
 
 spring:
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
   devtools:
     restart:
       enabled: true
@@ -54,8 +56,3 @@ app:
   report:
     export-formats: pdf,csv                 # Định dạng xuất báo cáo (CN_31)
     max-export-rows: 10000                  # Giới hạn số dòng xuất để tránh overload server
-
-  profiles:
-    active: ${SPRING_PROFILES_ACTIVE:dev}
-  application:
-    name: group-task-manager  
