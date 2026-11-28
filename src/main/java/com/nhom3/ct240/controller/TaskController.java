@@ -2,11 +2,13 @@ package com.nhom3.ct240.controller;
 
 import com.nhom3.ct240.dto.task.AssignTaskDTO;
 import com.nhom3.ct240.dto.task.CreateTaskDTO;
+import com.nhom3.ct240.dto.task.TaskUpdateDTO;
 import com.nhom3.ct240.entity.Task;
 import com.nhom3.ct240.entity.enums.TaskStatus;
 import com.nhom3.ct240.service.TaskService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -46,17 +48,29 @@ public class TaskController {
         }
     }
 
-    // CN_18: Chỉnh sửa công việc
+    // CN_18: Chỉnh sửa công việc (CR-06: @Valid + @Version Optimistic Locking)
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<Task> updateTask(
             @PathVariable String id,
-            @RequestBody Task taskDetails,
+            @Valid @RequestBody TaskUpdateDTO updateDTO,
             Authentication authentication) {
         try {
             String username = authentication.getName();
+
+            Task taskDetails = new Task();
+            taskDetails.setTitle(updateDTO.getTitle());
+            taskDetails.setDescription(updateDTO.getDescription());
+            taskDetails.setStatus(TaskStatus.valueOf(updateDTO.getStatus()));
+            taskDetails.setAssigneeId(updateDTO.getAssignedTo());
+            taskDetails.setDeadline(updateDTO.getDeadline());
+            taskDetails.setVersion(updateDTO.getVersion());
+
             Task updatedTask = taskService.updateTask(id, taskDetails, username);
             return ResponseEntity.ok(updatedTask);
+        } catch (OptimisticLockingFailureException e) {
+            // Ném tiếp để GlobalExceptionHandler trả về HTTP 409 Conflict
+            throw e;
         } catch (AccessDeniedException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (RuntimeException e) {

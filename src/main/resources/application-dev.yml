@@ -1,7 +1,7 @@
 spring:
   data:
     mongodb:
-      uri: ${MONGODB_URI:mongodb://localhost:27017/task_manager_db}
+      uri: ${MONGODB_URI:mongodb://localhost:27017/ct240_task_db}
       auto-index-creation: true
 
 jwt:

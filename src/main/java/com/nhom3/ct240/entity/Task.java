@@ -1,5 +1,6 @@
 package com.nhom3.ct240.entity;
 
+import org.springframework.data.annotation.Version;
 import com.nhom3.ct240.entity.enums.TaskPriority;
 import com.nhom3.ct240.entity.enums.TaskStatus;
 import lombok.Data;
@@ -23,4 +24,10 @@ public class Task {
     private String cancelReason;
     private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime updatedAt = LocalDateTime.now();
+
+    @Version
+    private Long version;
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
 }

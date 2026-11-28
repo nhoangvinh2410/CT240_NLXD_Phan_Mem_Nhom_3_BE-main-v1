@@ -15,6 +15,7 @@ import com.nhom3.ct240.strategy.TaskStatusStrategyFactory;
 import com.nhom3.ct240.strategy.TaskStatusUpdateStrategy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
@@ -112,6 +113,11 @@ public class TaskService {
         User editor = getUserByUsername(editorUsername);
 
         checkManagerPermission(existingTask.getProjectId(), editorUsername);
+
+        if (taskDetails.getVersion() != null && existingTask.getVersion() != null
+                && !taskDetails.getVersion().equals(existingTask.getVersion())) {
+            throw new OptimisticLockingFailureException("Xung đột dữ liệu: Công việc đã được người khác cập nhật trước đó!");
+        }
 
         existingTask.setTitle(taskDetails.getTitle());
         existingTask.setDescription(taskDetails.getDescription());
