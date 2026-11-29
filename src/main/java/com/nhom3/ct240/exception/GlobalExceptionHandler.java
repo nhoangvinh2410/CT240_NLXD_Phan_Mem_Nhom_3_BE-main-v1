@@ -23,6 +23,18 @@ import java.util.Map;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(AccountLockedException.class)
+    public ResponseEntity<Map<String, Object>> handleAccountLocked(AccountLockedException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("status", HttpStatus.LOCKED.value());
+        body.put("code", "ACCOUNT_TEMP_LOCKED");
+        body.put("message", ex.getMessage());
+        body.put("remainingMinutes", ex.getRemainingMinutes());
+        body.put("remainingSeconds", ex.getRemainingSeconds());
+        body.put("lockUntil", ex.getLockUntil());
+        return ResponseEntity.status(HttpStatus.LOCKED).body(body);
+    }
     
     // 1. Xử lý lỗi Xung đột phiên bản dữ liệu -> Trả về HTTP 409
     @ExceptionHandler(OptimisticLockingFailureException.class)

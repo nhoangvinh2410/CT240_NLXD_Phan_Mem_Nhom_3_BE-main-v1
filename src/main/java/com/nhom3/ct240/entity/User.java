@@ -30,6 +30,10 @@ public class User implements UserDetails {
 
     private String password;
 
+    private Integer failedLoginAttempts = 0;
+
+    private LocalDateTime lockUntil;
+
     private String fullName;
 
     private String avatarUrl;
