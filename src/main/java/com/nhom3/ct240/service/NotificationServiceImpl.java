@@ -5,6 +5,8 @@ import com.nhom3.ct240.entity.Notification;
 import com.nhom3.ct240.entity.enums.NotificationType;
 import com.nhom3.ct240.repository.NotificationRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -63,6 +65,26 @@ public class NotificationServiceImpl implements NotificationService {
 
             return dto;
         }).toList();
+    }
+
+    @Override
+    public Page<NotificationDTO> getNotificationsPage(String userId, boolean unreadOnly, Pageable pageable) {
+        Page<Notification> page = unreadOnly
+                ? notificationRepository.findByUserIdAndReadFalseOrderByCreatedAtDesc(userId, pageable)
+                : notificationRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
+        return page.map(this::toDTO);
+    }
+
+    private NotificationDTO toDTO(Notification n) {
+        NotificationDTO dto = new NotificationDTO();
+        dto.setId(n.getId());
+        dto.setUserId(n.getUserId());
+        dto.setType(n.getType());
+        dto.setRelatedTaskId(n.getRelatedTaskId());
+        dto.setMessage(n.getMessage());
+        dto.setRead(n.isRead());
+        dto.setCreatedAt(n.getCreatedAt());
+        return dto;
     }
 
     @Override

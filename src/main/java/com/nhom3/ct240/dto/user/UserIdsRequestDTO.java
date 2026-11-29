@@ -1,4 +1,3 @@
-package com.nhom3.ct240.dto.user;
 
 import lombok.Data;
 import java.util.List;

@@ -4,11 +4,13 @@ import com.nhom3.ct240.entity.enums.NotificationType;
 import lombok.Data;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 
 import java.time.LocalDateTime;
 
 @Data
 @Document(collection = "notifications")
+@CompoundIndex(name = "idx_notif_user_created", def = "{'userId': 1, 'createdAt': -1}")
 public class Notification {
 
     @Id

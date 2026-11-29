@@ -1,7 +1,6 @@
 package com.nhom3.ct240.controller;
 
-import com.nhom3.ct240.dto.comment.CommentDTO;
-import com.nhom3.ct240.entity.Comment;
+import com.nhom3.ct240.dto.comment.CommentResponseDTO;
 import com.nhom3.ct240.entity.User;
 import com.nhom3.ct240.service.CommentService;
 import com.nhom3.ct240.service.FileStorageService;
@@ -68,7 +67,7 @@ public class CommentController {
             String finalContent = (content == null) ? "" : content;
 
             // 4. Lưu vào Database (Nhớ truyền thêm danh sách URL vào hàm)
-            Comment newComment = commentService.addComment(taskId, finalContent, attachmentUrls, getUserId(currentUser), parentId);
+            CommentResponseDTO newComment = commentService.addComment(taskId, finalContent, attachmentUrls, getUserId(currentUser), parentId);
 
             return ResponseEntity.ok(newComment);
         } catch (Exception e) {
@@ -101,8 +100,8 @@ public class CommentController {
 
     // --- CN_25: Xem danh sách bình luận ---
     @GetMapping("/task/{taskId}")
-    public ResponseEntity<List<CommentDTO>> getCommentsByTask(@PathVariable String taskId) {
-        List<CommentDTO> comments = commentService.getCommentsByTask(taskId);
+    public ResponseEntity<List<CommentResponseDTO>> getCommentsByTask(@PathVariable String taskId) {
+        List<CommentResponseDTO> comments = commentService.getCommentsByTask(taskId);
         return ResponseEntity.ok(comments);
     }
 
@@ -117,8 +116,10 @@ public class CommentController {
 
         String newContent = requestBody.get("content");
         try {
-            Comment updatedComment = commentService.updateComment(commentId, newContent, getUserId(currentUser));
+            CommentResponseDTO updatedComment = commentService.updateComment(commentId, newContent, getUserId(currentUser));
             return ResponseEntity.ok(updatedComment);
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -135,6 +136,8 @@ public class CommentController {
         try {
             commentService.deleteComment(commentId, getUserId(currentUser));
             return ResponseEntity.ok("Xóa bình luận thành công!");
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
