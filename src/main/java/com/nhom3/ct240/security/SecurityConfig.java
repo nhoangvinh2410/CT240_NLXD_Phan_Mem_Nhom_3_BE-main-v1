@@ -1,5 +1,6 @@
 package com.nhom3.ct240.security;
-import org.springframework.http.HttpMethod;
+
+import com.nhom3.ct240.repository.UserRepository;
 import com.nhom3.ct240.service.UserService;
 import com.nhom3.ct240.util.JwtUtil;
 import org.springframework.context.annotation.Bean;
@@ -34,9 +35,12 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, UserService userService) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            UserService userService,
+            UserRepository userRepository) throws Exception {
         // Tạo filter trực tiếp để tránh vòng lặp
-        JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(jwtUtil, userService);
+        JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(jwtUtil, userService, userRepository);
 
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
