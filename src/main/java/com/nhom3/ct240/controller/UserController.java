@@ -9,6 +9,10 @@ import com.nhom3.ct240.entity.User;
 import com.nhom3.ct240.entity.enums.Role;
 import com.nhom3.ct240.service.UserService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,11 +21,14 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
+
+    private static final Set<String> USER_PAGE_SORT_FIELDS = Set.of("fullName", "email", "role", "active");
 
     private final UserService userService;
 
@@ -83,6 +90,31 @@ public class UserController {
                         user.getAvatarUrl(), user.getRole(), user.isActive()
                 ))
                 .collect(Collectors.toList());
+        return ResponseEntity.ok(dtos);
+    }
+
+    @GetMapping("/page")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public ResponseEntity<Page<UserResponseDTO>> getUsersPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Role role,
+            @RequestParam(defaultValue = "fullName") String sortBy,
+            @RequestParam(defaultValue = "asc") String sortOrder) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.max(1, Math.min(size, 100));
+        String safeSortBy = USER_PAGE_SORT_FIELDS.contains(sortBy) ? sortBy : "fullName";
+        Sort.Direction direction = "desc".equalsIgnoreCase(sortOrder)
+                ? Sort.Direction.DESC
+                : Sort.Direction.ASC;
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(direction, safeSortBy));
+
+        Page<UserResponseDTO> dtos = userService.findUsersPage(keyword, role, pageable)
+                .map(user -> new UserResponseDTO(
+                        user.getId(), user.getUsername(), user.getEmail(), user.getFullName(),
+                        user.getAvatarUrl(), user.getRole(), user.isActive()
+                ));
         return ResponseEntity.ok(dtos);
     }
 

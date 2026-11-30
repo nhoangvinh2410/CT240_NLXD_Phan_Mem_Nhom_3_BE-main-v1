@@ -282,16 +282,28 @@ public class ProjectServiceImpl implements ProjectService {
     @Override
     @Transactional
     public Project removeMember(String projectId, String userIdToRemove, String currentUserId) {
-        Project project = getProjectAndCheckOwnerOrManagerPermission(projectId, currentUserId);
-        User userToRemove = findUserById(userIdToRemove);
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new RuntimeException("Project not found"));
 
         if (project.getOwnerId().equals(userIdToRemove)) {
-            throw new RuntimeException("Cannot remove the project owner.");
+            throw new IllegalArgumentException("Không thể xóa chủ sở hữu khỏi dự án");
         }
+
+        User currentUser = findUserById(currentUserId);
+        boolean isSystemAdmin = currentUser.getRole() == Role.ADMIN;
+        boolean isProjectOwnerOrManager = project.getOwnerId().equals(currentUserId)
+                || project.getManagerIds().contains(currentUserId);
+        if (!isSystemAdmin && !isProjectOwnerOrManager) {
+            throw new AccessDeniedException("Only the project owner, project managers, or system admins can remove members.");
+        }
+
+        User userToRemove = findUserById(userIdToRemove);
 
         project.getMemberIds().removeIf(id -> id.equals(userIdToRemove));
         project.getManagerIds().removeIf(id -> id.equals(userIdToRemove));
-        userToRemove.getParticipatingProjectIds().removeIf(id -> id.equals(projectId));
+        if (userToRemove.getParticipatingProjectIds() != null) {
+            userToRemove.getParticipatingProjectIds().removeIf(id -> id.equals(projectId));
+        }
         userRepository.save(userToRemove);
         
         notificationService.createNotification(userIdToRemove, "Bạn đã bị xóa khỏi dự án: " + project.getName(),NotificationType.PROJECT_DELETED,

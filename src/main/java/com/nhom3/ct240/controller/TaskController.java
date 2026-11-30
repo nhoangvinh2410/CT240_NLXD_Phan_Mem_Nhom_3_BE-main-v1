@@ -122,10 +122,12 @@ public class TaskController {
             @RequestParam(required = false) String projectId,
             @RequestParam(required = false) TaskStatus status,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortOrder,
             Authentication authentication) {
         try {
-            Page<Task> result = taskService.findTasksPage(projectId, status, page, size,
+            Page<Task> result = taskService.findTasksPage(projectId, status, page, size, sortBy, sortOrder,
                     authentication.getName());
             return ResponseEntity.ok(result);
         } catch (AccessDeniedException e) {

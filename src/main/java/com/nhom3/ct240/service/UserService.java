@@ -4,6 +4,12 @@ import com.nhom3.ct240.dto.user.*;
 import com.nhom3.ct240.entity.User;
 import com.nhom3.ct240.entity.enums.Role;
 import com.nhom3.ct240.repository.UserRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -15,16 +21,19 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 @Service
 public class UserService implements UserDetailsService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final MongoTemplate mongoTemplate;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, MongoTemplate mongoTemplate) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.mongoTemplate = mongoTemplate;
     }
 
     @Override
@@ -35,6 +44,28 @@ public class UserService implements UserDetailsService {
 
     public List<User> findAllUsers() {
         return userRepository.findAll();
+    }
+
+    public Page<User> findUsersPage(String keyword, Role role, Pageable pageable) {
+        List<Criteria> filters = new ArrayList<>();
+        if (role != null) {
+            filters.add(Criteria.where("role").is(role));
+        }
+
+        if (keyword != null && !keyword.isBlank()) {
+            String pattern = Pattern.quote(keyword.trim());
+            filters.add(new Criteria().orOperator(
+                    Criteria.where("username").regex(pattern, "i"),
+                    Criteria.where("fullName").regex(pattern, "i"),
+                    Criteria.where("email").regex(pattern, "i")));
+        }
+
+        Query query = filters.isEmpty()
+                ? new Query()
+                : new Query(new Criteria().andOperator(filters.toArray(Criteria[]::new)));
+        long totalElements = mongoTemplate.count(query, User.class);
+        List<User> users = mongoTemplate.find(query.with(pageable), User.class);
+        return new PageImpl<>(users, pageable, totalElements);
     }
 
     // Phương thức tìm kiếm user
@@ -113,6 +144,11 @@ public class UserService implements UserDetailsService {
             hasChange = true;
         }
 
+        if (updateDTO.getPassword() != null && !updateDTO.getPassword().isBlank()) {
+            user.setPassword(passwordEncoder.encode(updateDTO.getPassword()));
+            hasChange = true;
+        }
+
         if (hasChange) {
             user.setUpdatedAt(LocalDateTime.now());
             return userRepository.save(user);
@@ -137,7 +173,15 @@ public class UserService implements UserDetailsService {
             user.setAvatarUrl(updateDTO.getAvatarUrl().trim());
             hasChange = true;
         }
-        // ← THÊM HỖ TRỢ CẬP NHẬT TRẠNG THÁI
+
+        if (updateDTO.getPassword() != null && !updateDTO.getPassword().isBlank()) {
+            user.setPassword(passwordEncoder.encode(updateDTO.getPassword()));
+            hasChange = true;
+        }
+        if (updateDTO.getRole() != null) {
+            user.setRole(updateDTO.getRole());
+            hasChange = true;
+        }
         if (updateDTO.getActive() != null) {
             user.setActive(updateDTO.getActive());
             hasChange = true;

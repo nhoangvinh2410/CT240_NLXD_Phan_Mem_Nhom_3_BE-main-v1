@@ -26,9 +26,13 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class TaskService {
+
+    private static final Set<String> TASK_PAGE_SORT_FIELDS =
+            Set.of("title", "projectId", "assigneeId", "priority", "status", "deadline");
 
     private final TaskRepository taskRepository;
     private final ProjectRepository projectRepository;
@@ -127,6 +131,7 @@ public class TaskService {
         existingTask.setDescription(taskDetails.getDescription());
         existingTask.setDeadline(taskDetails.getDeadline());
         existingTask.setPriority(taskDetails.getPriority());
+        existingTask.setStatus(taskDetails.getStatus());
         existingTask.setUpdatedAt(LocalDateTime.now());
         Task savedTask = taskRepository.save(existingTask);
 
@@ -237,11 +242,14 @@ public class TaskService {
      */
     public Page<Task> findTasksPage(String projectId, TaskStatus filterStatus,
                                     int page, int size, String viewerUsername) {
+        return findTasksPage(projectId, filterStatus, page, size, null, null, viewerUsername);
+    }
+
+    public Page<Task> findTasksPage(String projectId, TaskStatus filterStatus,
+                                    int page, int size, String sortBy, String sortOrder, String viewerUsername) {
         int safePage = Math.max(page, 0);
-        int safeSize = Math.min(Math.max(size, 1), 100);
-        Sort sort = projectId != null && !projectId.isBlank()
-                ? Sort.by(Sort.Order.asc("status"), Sort.Order.asc("deadline"))
-                : Sort.by(Sort.Order.desc("createdAt"));
+        int safeSize = Math.max(1, Math.min(size, 100));
+        Sort sort = getPageSort(projectId, sortBy, sortOrder);
         Pageable pageable = PageRequest.of(safePage, safeSize, sort);
 
         if (projectId != null && !projectId.isBlank()) {
@@ -258,5 +266,17 @@ public class TaskService {
                     : taskRepository.findByAssigneeIdAndStatus(viewer.getId(), filterStatus, pageable);
         }
         return taskRepository.findAll(pageable);
+    }
+
+    private Sort getPageSort(String projectId, String sortBy, String sortOrder) {
+        if (sortBy != null && TASK_PAGE_SORT_FIELDS.contains(sortBy)) {
+            Sort.Direction direction = "desc".equalsIgnoreCase(sortOrder)
+                    ? Sort.Direction.DESC
+                    : Sort.Direction.ASC;
+            return Sort.by(direction, sortBy);
+        }
+        return projectId != null && !projectId.isBlank()
+                ? Sort.by(Sort.Order.asc("status"), Sort.Order.asc("deadline"))
+                : Sort.by(Sort.Order.desc("createdAt"));
     }
 }
