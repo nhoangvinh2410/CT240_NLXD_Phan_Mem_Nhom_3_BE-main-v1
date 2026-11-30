@@ -1,17 +1,21 @@
 package com.nhom3.ct240.service;
 
-import com.nhom3.ct240.dto.comment.CommentResponseDTO;
+import com.nhom3.ct240.dto.comment.CommentDTO;
+import com.nhom3.ct240.entity.Comment;
 
 import java.util.List;
 
+/**
+ * Service cho bình luận
+ * - CN_24 đến CN_26
+ */
 public interface CommentService {
 
-    CommentResponseDTO addComment(String taskId, String content, List<String> attachmentUrls,
-                                  String currentUserId, String parentId);
+    Comment addComment(String taskId, String content, List<String> attachmentUrls, String currentUserId, String parentId);
 
-    List<CommentResponseDTO> getCommentsByTask(String taskId);
+    List<CommentDTO> getCommentsByTask(String taskId);
 
-    CommentResponseDTO updateComment(String commentId, String newContent, String currentUserId);
+    Comment updateComment(String commentId, String newContent, String currentUserId);
 
     void deleteComment(String commentId, String currentUserId);
 }

@@ -1,18 +1,17 @@
 package com.nhom3.ct240.service;
 
-import com.nhom3.ct240.dto.comment.CommentResponseDTO;
+import com.nhom3.ct240.dto.comment.CommentDTO;
 import com.nhom3.ct240.entity.Comment;
 import com.nhom3.ct240.entity.Project;
 import com.nhom3.ct240.entity.Task;
 import com.nhom3.ct240.entity.User;
 import com.nhom3.ct240.entity.enums.NotificationType;
-import com.nhom3.ct240.entity.enums.Role;
 import com.nhom3.ct240.repository.CommentRepository;
 import com.nhom3.ct240.repository.ProjectRepository;
 import com.nhom3.ct240.repository.TaskRepository;
 import com.nhom3.ct240.repository.UserRepository;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -22,143 +21,124 @@ import java.util.List;
 @Service
 public class CommentServiceImpl implements CommentService {
 
-    private static final String DELETED_COMMENT_TEXT = "Bình luận đã bị xóa";
-
     @Autowired
     private CommentRepository commentRepository;
     @Autowired
     private ProjectRepository projectRepository;
     @Autowired
-    private UserRepository userRepository;
+    private UserRepository userRepository; // Dùng để lấy tên người dùng gắn vào DTO
     @Autowired
     private NotificationService notificationService;
+
     @Autowired
     private TaskRepository taskRepository;
-
+    // CN_24: THÊM BÌNH LUẬN
     @Override
-    public CommentResponseDTO addComment(String taskId, String content, List<String> attachmentUrls,
-                                         String currentUserId, String parentId) {
+    public Comment addComment(String taskId, String content, List<String> attachmentUrls, String currentUserId,String parentId){
+        // Ràng buộc Không cho phép gửi bình luận rỗng
         if (content == null || content.trim().isEmpty()) {
             throw new IllegalArgumentException("Nội dung bình luận không được để trống!");
-        }
-
-        if (parentId != null && !parentId.isBlank()) {
-            Comment parent = commentRepository.findById(parentId)
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bình luận cha!"));
-            if (!taskId.equals(parent.getTaskId())) {
-                throw new IllegalArgumentException("Bình luận cha không thuộc công việc này!");
-            }
         }
 
         Comment comment = new Comment();
         comment.setTaskId(taskId);
         comment.setUserId(currentUserId);
         comment.setContent(content);
-        comment.setAttachmentUrls(attachmentUrls == null ? new ArrayList<>() : attachmentUrls);
+
+        comment.setAttachmentUrls(attachmentUrls);
+
         comment.setParentId(parentId);
-        comment.setIsDeleted(Boolean.FALSE);
+
         Comment savedComment = commentRepository.save(comment);
 
         Task task = taskRepository.findById(taskId).orElseThrow();
         User creator = userRepository.findById(currentUserId).orElseThrow();
 
+        // 1. Thông báo cho người thực hiện (Assignee) nếu họ không phải là người comment
         if (task.getAssigneeId() != null && !task.getAssigneeId().equals(currentUserId)) {
             notificationService.createNotification(
-                    task.getAssigneeId(), creator.getFullName() + " đã bình luận trong [" + task.getTitle() + "]",
-                    NotificationType.COMMENT_ADDED, task.getProjectId(), taskId);
+                    task.getAssigneeId(),
+                    creator.getFullName() + " đã bình luận trong [" + task.getTitle() + "]",
+                    NotificationType.COMMENT_ADDED, task.getProjectId(), taskId
+            );
         }
 
+        // 2. Logic xử lý Tag @username (Thông báo Tag @bạn)
         if (content.contains("@")) {
-            // Có thể mở rộng việc phân tích username được tag ở phiên bản sau.
+            // Giả sử bạn parse được list username từ content
+            // findUserByUsername -> notificationService.createNotification(..., MENTIONED_IN_COMMENT, ...)
         }
 
+        // 3. Thông báo cho Manager (Bình luận cần chú ý)
         if (content.toLowerCase().contains("lỗi") || content.toLowerCase().contains("block")) {
             Project project = projectRepository.findById(task.getProjectId()).orElseThrow();
             notificationService.createNotification(
-                    project.getOwnerId(), "Chú ý: Task [" + task.getTitle() + "] có bình luận về lỗi/block",
-                    NotificationType.COMMENT_ADDED, project.getId(), taskId);
+                    project.getOwnerId(),
+                    "Chú ý: Task [" + task.getTitle() + "] có bình luận về lỗi/block",
+                    NotificationType.COMMENT_ADDED, project.getId(), taskId
+            );
         }
 
-        return mapToResponseDTO(savedComment);
+        return savedComment;
     }
 
+    // CN_25: XEM DANH SÁCH BÌNH LUẬN
     @Override
-    public List<CommentResponseDTO> getCommentsByTask(String taskId) {
-        // Không lọc các bản ghi đã xóa: phải giữ placeholder của bình luận cha để replies không mồ côi.
-        return commentRepository.findByTaskIdOrderByCreatedAtAsc(taskId)
-                .stream().map(this::mapToResponseDTO).toList();
+    public List<CommentDTO> getCommentsByTask(String taskId) {
+        // 1. Lấy danh sách từ DB (đã lọc bỏ bình luận xóa mềm và sắp xếp mới nhất lên đầu)
+        List<Comment> comments = commentRepository.findByTaskIdAndDeletedFalseOrderByCreatedAtDesc(taskId);
+
+        // 2. Chuyển đổi từ Entity sang DTO để gửi về Frontend
+        List<CommentDTO> commentDTOs = new ArrayList<>();
+        for (Comment comment : comments) {
+            CommentDTO dto = new CommentDTO();
+            // Copy các thuộc tính giống nhau từ comment sang dto (id, content, createdAt...)
+            BeanUtils.copyProperties(comment, dto);
+
+            // 3. Tìm tên User để đắp vào DTO (Frontend cần tên để hiển thị)
+            User user = userRepository.findById(comment.getUserId()).orElse(null);
+            if (user != null) {
+                dto.setUserName(user.getFullName()); // Giả sử User entity của bạn có hàm getFullName()
+            } else {
+                dto.setUserName("Người dùng không xác định");
+            }
+
+            commentDTOs.add(dto);
+        }
+        return commentDTOs;
     }
 
+    //CN_26: SỬA BÌNH LUẬN
     @Override
-    public CommentResponseDTO updateComment(String commentId, String newContent, String currentUserId) {
+    public Comment updateComment(String commentId, String newContent, String currentUserId) {
         Comment comment = commentRepository.findById(commentId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bình luận!"));
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bình luận!"));
 
-        if (Boolean.TRUE.equals(comment.getIsDeleted())) {
-            throw new IllegalArgumentException("Không thể chỉnh sửa bình luận đã bị xóa!");
-        }
+        // Ràng buộc Chỉ chủ nhân mới được sửa
         if (!comment.getUserId().equals(currentUserId)) {
-            throw new AccessDeniedException("Bạn không có quyền sửa bình luận của người khác!");
-        }
-        if (newContent == null || newContent.trim().isEmpty()) {
-            throw new IllegalArgumentException("Nội dung bình luận không được để trống!");
+            throw new RuntimeException("Bạn không có quyền sửa bình luận của người khác!");
         }
 
         comment.setContent(newContent);
-        comment.setUpdatedAt(LocalDateTime.now());
-        comment.setEdited(true);
-        return mapToResponseDTO(commentRepository.save(comment));
+        comment.setUpdatedAt(LocalDateTime.now()); // Cập nhật giờ sửa
+        comment.setEdited(true);                   // Đánh dấu (Đã chỉnh sửa)
+
+        return commentRepository.save(comment);
     }
 
+    //CN_26: XÓA BÌNH LUẬN
     @Override
     public void deleteComment(String commentId, String currentUserId) {
         Comment comment = commentRepository.findById(commentId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bình luận!"));
-        checkDeletePermission(comment, currentUserId);
-        if (Boolean.TRUE.equals(comment.getIsDeleted())) {
-            return; // DELETE có tính idempotent nhưng vẫn luôn kiểm tra quyền.
-        }
-        comment.setIsDeleted(Boolean.TRUE);
-        comment.setUpdatedAt(LocalDateTime.now());
-        commentRepository.save(comment); // Không xóa document để giữ parentId của replies.
-    }
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bình luận!"));
 
-    private void checkDeletePermission(Comment comment, String currentUserId) {
-        User actor = userRepository.findById(currentUserId)
-                .orElseThrow(() -> new AccessDeniedException("Không xác định được người dùng."));
-        if (actor.getRole() == Role.ADMIN || currentUserId.equals(comment.getUserId())) {
-            return;
+        // Ràng buộc Chỉ chủ nhân mới được xóa
+        if (!comment.getUserId().equals(currentUserId)) {
+            throw new RuntimeException("Bạn không có quyền xóa bình luận của người khác!");
         }
 
-        Task task = taskRepository.findById(comment.getTaskId())
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy công việc của bình luận!"));
-        Project project = projectRepository.findById(task.getProjectId())
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy dự án của bình luận!"));
-        boolean isProjectManager = actor.getId().equals(project.getOwnerId())
-                || (actor.getRole() == Role.MANAGER
-                && project.getManagerIds() != null && project.getManagerIds().contains(actor.getId()));
-        if (!isProjectManager) {
-            throw new AccessDeniedException("Bạn không có quyền xóa bình luận này!");
-        }
-    }
-
-    private CommentResponseDTO mapToResponseDTO(Comment comment) {
-        User author = userRepository.findById(comment.getUserId()).orElse(null);
-        boolean isDeleted = Boolean.TRUE.equals(comment.getIsDeleted()); // null (document cũ) = false
-
-        CommentResponseDTO dto = new CommentResponseDTO();
-        dto.setId(comment.getId());
-        dto.setTaskId(comment.getTaskId());
-        dto.setParentId(comment.getParentId());
-        dto.setContent(isDeleted ? DELETED_COMMENT_TEXT : comment.getContent());
-        dto.setCreatedAt(comment.getCreatedAt());
-        dto.setIsDeleted(isDeleted);
-        dto.setAuthorId(comment.getUserId());
-        dto.setAuthorName(author == null ? "Người dùng không xác định" : author.getFullName());
-        dto.setAuthorAvatar(isDeleted || author == null ? null : author.getAvatarUrl());
-        dto.setAttachmentUrls(isDeleted ? List.of() : comment.getAttachmentUrls());
-        dto.setEdited(comment.isEdited());
-        // Chỉ ánh xạ whitelist nêu trên; không serialize Entity User.
-        return dto;
+        // Xóa mềm: Bật cờ isDeleted lên true thay vì xóa mất khỏi DB
+        comment.setDeleted(true);
+        commentRepository.save(comment);
     }
 }

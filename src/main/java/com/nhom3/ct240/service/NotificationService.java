@@ -2,8 +2,6 @@ package com.nhom3.ct240.service;
 
 import com.nhom3.ct240.dto.notification.NotificationDTO;
 import com.nhom3.ct240.entity.enums.NotificationType;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -17,8 +15,6 @@ import java.util.List;
 public interface NotificationService {
 
     List<NotificationDTO> getNotifications(String userId, boolean unreadOnly);
-
-    Page<NotificationDTO> getNotificationsPage(String userId, boolean unreadOnly, Pageable pageable);
 
     void markAsRead(String notificationId, String userId);
 
