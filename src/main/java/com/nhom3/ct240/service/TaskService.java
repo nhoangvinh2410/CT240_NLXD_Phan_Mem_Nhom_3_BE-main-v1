@@ -16,6 +16,10 @@ import com.nhom3.ct240.strategy.TaskStatusUpdateStrategy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
@@ -224,5 +228,35 @@ public class TaskService {
                     .toList();
         }
         return tasks;
+    }
+
+
+    /**
+     * Truy vấn phân trang cho danh sách dạng bảng. Với Member, chỉ trả công việc
+     * được giao cho chính người đó; với projectId, luôn kiểm tra quyền thành viên.
+     */
+    public Page<Task> findTasksPage(String projectId, TaskStatus filterStatus,
+                                    int page, int size, String viewerUsername) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Sort sort = projectId != null && !projectId.isBlank()
+                ? Sort.by(Sort.Order.asc("status"), Sort.Order.asc("deadline"))
+                : Sort.by(Sort.Order.desc("createdAt"));
+        Pageable pageable = PageRequest.of(safePage, safeSize, sort);
+
+        if (projectId != null && !projectId.isBlank()) {
+            checkMemberPermission(projectId, viewerUsername);
+            return filterStatus == null
+                    ? taskRepository.findByProjectId(projectId, pageable)
+                    : taskRepository.findByProjectIdAndStatus(projectId, filterStatus, pageable);
+        }
+
+        User viewer = getUserByUsername(viewerUsername);
+        if (viewer.getRole() == Role.MEMBER) {
+            return filterStatus == null
+                    ? taskRepository.findByAssigneeId(viewer.getId(), pageable)
+                    : taskRepository.findByAssigneeIdAndStatus(viewer.getId(), filterStatus, pageable);
+        }
+        return taskRepository.findAll(pageable);
     }
 }

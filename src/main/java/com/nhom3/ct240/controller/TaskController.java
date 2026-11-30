@@ -9,6 +9,7 @@ import com.nhom3.ct240.service.TaskService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -107,6 +108,26 @@ public class TaskController {
                 return ResponseEntity.ok(taskService.getTasksByProjectAndStatus(projectId, status, username));
             }
             return ResponseEntity.ok(taskService.findAllTasks());
+        } catch (AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /**
+     * API phân trang dành cho danh sách dạng bảng. GET /api/tasks vẫn giữ
+     * nguyên hành vi trả đầy đủ để không làm thiếu thẻ trên bảng Kanban.
+     */
+    @GetMapping("/page")
+    public ResponseEntity<Page<Task>> getTasksPage(
+            @RequestParam(required = false) String projectId,
+            @RequestParam(required = false) TaskStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            Authentication authentication) {
+        try {
+            Page<Task> result = taskService.findTasksPage(projectId, status, page, size,
+                    authentication.getName());
+            return ResponseEntity.ok(result);
         } catch (AccessDeniedException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
